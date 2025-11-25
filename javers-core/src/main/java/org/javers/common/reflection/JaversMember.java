@@ -3,6 +3,8 @@ package org.javers.common.reflection;
 import org.javers.common.collections.Sets;
 import org.javers.common.validation.Validate;
 import org.javers.core.metamodel.property.MissingProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AccessibleObject;
@@ -13,20 +15,20 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 
 /**
  * Enhanced Field or Method, deals with Java type erasure.
  * <br/><br/>
- *
+ * <p>
  * A Member (getter or field) inherited from a Generic superclass with actual (return) type resolved.
  * <br/><br/>
- *
+ * <p>
  * Formal type parameter of superclass is resolved to actual type argument of subclass.
  *
  * @author bartosz walacik
  */
 public abstract class JaversMember<T extends Member> {
+    private static final Logger log = LoggerFactory.getLogger(JaversMember.class);
     private final T rawMember; //delegate
     private final Optional<Type> resolvedReturnType;
     private final boolean looksLikeId;
@@ -92,7 +94,13 @@ public abstract class JaversMember<T extends Member> {
 
     void setAccessibleIfNecessary(Member rawMember) {
         if (!isPublic(rawMember)) {
-            ((AccessibleObject) rawMember).setAccessible(true); //that's Java Reflection API ...
+            try {
+                ((AccessibleObject) rawMember).setAccessible(true); //that's Java Reflection API ...
+            } catch (Exception t) {
+                log.warn("setAccessibleIfNecessary rawMember={} - swallow error={}", rawMember, t.toString());
+                // Java 9+ module system blocks access to JDK internals
+                // This is expected for JDK classes - silently ignore
+            }
         }
     }
 
@@ -116,8 +124,7 @@ public abstract class JaversMember<T extends Member> {
     }
 
     Object getOnMissingProperty(Object onObject) {
-        Optional<JaversMember> mirror = mirrorMembersMemoized.computeIfAbsent(onObject.getClass(),
-                c -> ReflectionUtil.getMirrorMember(this, c));
+        Optional<JaversMember> mirror = mirrorMembersMemoized.computeIfAbsent(onObject.getClass(), c -> ReflectionUtil.getMirrorMember(this, c));
 
         return mirror.map(s -> s.getEvenIfPrivate(onObject)).orElse(MissingProperty.INSTANCE);
     }

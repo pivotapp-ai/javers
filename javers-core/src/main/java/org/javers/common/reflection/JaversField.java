@@ -2,16 +2,18 @@ package org.javers.common.reflection;
 
 import org.javers.common.exception.JaversException;
 import org.javers.common.exception.JaversExceptionCode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Type;
-
-import static org.javers.common.string.ToStringBuilder.typeName;
 
 /**
  * @author bartosz walacik
  */
 public class JaversField extends JaversMember<Field> {
+
+    private static final Logger log = LoggerFactory.getLogger(JaversField.class);
 
     protected JaversField(Field rawField, Type resolvedReturnType) {
         super(rawField, resolvedReturnType);
@@ -34,8 +36,11 @@ public class JaversField extends JaversMember<Field> {
         } catch (IllegalArgumentException ie) {
             return getOnMissingProperty(onObject);
         } catch (IllegalAccessException e) {
-            throw new JaversException(JaversExceptionCode.PROPERTY_ACCESS_ERROR,
-                  this, onObject.getClass().getSimpleName(), e.getClass().getName()+": "+e.getMessage());
+            log.warn("getEvenIfPrivate failed - class={} do not throw JaversExceptionCode.PROPERTY_ACCESS_ERROR - error={}",
+                    onObject.getClass().getSimpleName(), e.toString());
+            return onObject.toString();
+            //  throw new JaversException(JaversExceptionCode.PROPERTY_ACCESS_ERROR,
+            // this, onObject.getClass().getSimpleName(), e.getClass().getName()+": "+e.getMessage());
         }
     }
 
@@ -43,12 +48,11 @@ public class JaversField extends JaversMember<Field> {
     public void setEvenIfPrivate(Object onObject, Object value) {
         try {
             getRawMember().set(onObject, value);
-        } catch (IllegalArgumentException ie){
+        } catch (IllegalArgumentException ie) {
             String valueType = value == null ? "null" : value.getClass().getName();
             throw new JaversException(JaversExceptionCode.PROPERTY_SETTING_ERROR, valueType, this, ie.getClass().getName() + " - " + ie.getMessage());
         } catch (IllegalAccessException e) {
-            throw new JaversException(JaversExceptionCode.PROPERTY_ACCESS_ERROR,
-                    this, onObject.getClass().getSimpleName(), e.getClass().getName()+": "+e.getMessage());
+            throw new JaversException(JaversExceptionCode.PROPERTY_ACCESS_ERROR, this, onObject.getClass().getSimpleName(), e.getClass().getName() + ": " + e.getMessage());
         }
     }
 
